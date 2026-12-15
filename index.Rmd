@@ -40,8 +40,18 @@ glimpse(df)
 
 You can also embed plots, for example:
 
-```{r pressure, echo=FALSE}
-plot(pressure)
+```{r missing}
+df  %>%
+summarise(across(everything(), ~ sum(is.na(.x))))
 ```
 
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+Missing values can be found in the following rows: `sex` (11 rows), and in `bill_len`, `bill_dep`, `flipper_len`, `body_mass` (2 rows each). I remove all the rows with at least one missing value. 
+
+
+```{r clean}
+# Deleting rows with NA
+df_clean <- df %>% 
+  drop_na()
+```
+
+
