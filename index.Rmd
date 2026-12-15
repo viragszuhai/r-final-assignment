@@ -79,3 +79,15 @@ The species are not equally represented.
 
 Most penguins were living on the Biscoe island, followed by the Dream island, while the Torgensen island had the least of habitants.
 
+### Numerical variables
+
+```{r eda-numeric}
+df_clean %>% 
+  select(species, bill_len, bill_dep, flipper_len, body_mass) %>%
+  pivot_longer(-species, names_to = "variable", values_to = "value") %>%
+  ggplot(aes(x = value)) + 
+  geom_histogram() + 
+  facet_wrap(~ variable, scales = "free") 
+  
+```
+
