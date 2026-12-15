@@ -51,7 +51,31 @@ Missing values can be found in the following rows: `sex` (11 rows), and in `bill
 ```{r clean}
 # Deleting rows with NA
 df_clean <- df %>% 
-  drop_na()
+  drop_na() %>%
+  mutate(species = factor(species), 
+         sex = factor(sex),
+         island = factor(island))
 ```
 
+
+## Exploratory Data Analysis
+
+### Categorical variables
+
+```{r eda-categorical}
+df_clean %>% 
+  select(species, island, sex) %>%
+  mutate(across(everything(), as.character)) %>%
+  pivot_longer(everything(), names_to = "variable", values_to = "value") %>%
+  ggplot(aes(x = value)) + 
+  geom_bar() + 
+  facet_wrap(~ variable, scales = "free_x")
+  
+```
+
+The sexes are well balanced. 
+
+The species are not equally represented. 
+
+Most penguins were living on the Biscoe island, followed by the Dream island, while the Torgensen island had the least of habitants.
 
