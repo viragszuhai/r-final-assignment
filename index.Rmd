@@ -85,7 +85,7 @@ Most penguins were living on the Biscoe island, followed by the Dream island, wh
 df_clean %>% 
   select(species, bill_len, bill_dep, flipper_len, body_mass) %>%
   pivot_longer(-species, names_to = "variable", values_to = "value") %>%
-  ggplot(aes(x = value)) + 
+  ggplot(aes(x = value, fill = species)) + 
   geom_histogram() + 
   facet_wrap(~ variable, scales = "free") 
   
