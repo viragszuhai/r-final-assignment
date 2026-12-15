@@ -91,3 +91,21 @@ df_clean %>%
   
 ```
 
+### Summary statistics by species 
+
+```{r eda-summary}
+df_clean %>% 
+  group_by(species) %>%
+  summarise(n = n(), 
+            across(c(bill_len, bill_dep),
+              list(mean = mean, median = median, sd = sd), 
+              .names = "{.col}_{.fn}")) %>%
+   mutate(across(where(is.numeric), ~ round(.x, 2))) %>%
+   knitr::kable()
+```
+
+Differences in bill length: 
+
+Differences in bill depth: 
+
+
