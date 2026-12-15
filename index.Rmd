@@ -108,4 +108,11 @@ Differences in bill length:
 
 Differences in bill depth: 
 
+### Bill length vs. bill depth
 
+```{r eda-key-plot}
+ggplot(df_clean, aes(x = bill_len, y = bill_dep)) + 
+  geom_point(aes(color = species)) + 
+  geom_smooth(method = "lm") + 
+  geom_smooth(aes(color = species), method = "lm") 
+```
