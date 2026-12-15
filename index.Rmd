@@ -15,9 +15,20 @@ library(tidyverse)
 
 ## Introduction
 
-This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+In this project I examine the body measurements of penguins from the ... 
 
-When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+Research question: 
+
+Hypothesis:
+
+## Data
+
+The data come from the TidyTuesday penguins dataset, which contains measurements of penguins from three species (Adelie, Gentoo, Chinstrap) living on three islands (Dream, Biscoe, Torgersen). The variables are the following: 
+
+- `bill_len`, `bill_dep`: bill length and bill depth (mm)
+- `flipper_len`: flipper length (mm)
+- `body_mass`: body mass (g)
+- `species`, `island`, `sex`: categorical variables
 
 ```{r load-data}
 df <- read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2025/2025-04-15/penguins.csv')
@@ -25,7 +36,7 @@ df <- read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/ma
 glimpse(df)
 ```
 
-## Including Plots
+## Missing values
 
 You can also embed plots, for example:
 
