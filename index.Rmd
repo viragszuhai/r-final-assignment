@@ -11,6 +11,7 @@ output:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 library(tidyverse)
+library(car)
 ```
 
 ## Introduction
@@ -115,4 +116,185 @@ ggplot(df_clean, aes(x = bill_len, y = bill_dep)) +
   geom_point(aes(color = species)) + 
   geom_smooth(method = "lm") + 
   geom_smooth(aes(color = species), method = "lm") 
+```
+
+## Hypothesis testing 
+
+Hypothesis 1: there is a connection between bill length and bill depth in the pooled dataset
+
+### Assumption checking
+
+```{r corr-assumption}
+# visualizing the species to check the linearity assumption
+ggplot(df_clean, aes(x = bill_len, y = bill_dep)) + 
+  geom_point() + 
+  geom_smooth(method = "loess", se = FALSE, color = "red") +
+  geom_smooth(method = "lm", se = FALSE, color = "blue") +
+  facet_wrap(~ species)
+
+# checking the normality assumption with Shapiro-Wilk test 
+df_clean %>%
+  group_by(species) %>%
+  summarise(p_len = shapiro.test(bill_len)$p.value,
+            p_dep = shapiro.test(bill_dep)$p.value)
+
+# visualizing Gentoo's with Q-Q plot 
+df_clean %>%
+  filter(species == "Gentoo") %>%
+  pivot_longer(c(bill_len, bill_dep), names_to = "variable", values_to = "value") %>%
+  ggplot(aes(sample = value)) +
+  stat_qq() + stat_qq_line() +
+  facet_wrap(~ variable, scales = "free") 
+
+# creating a boxplot to check outliers
+df_clean %>%
+  pivot_longer(c(bill_len, bill_dep), names_to = "variable", values_to = "value") %>%
+  ggplot(aes(x = species, y = value)) +
+  geom_boxplot() +
+  facet_wrap(~ variable, scales = "free_y")
+```
+
+### Correlation 
+
+```{r corr}
+cor.test(df_clean$bill_len, df_clean$bill_dep)
+```
+
+There is significant, negative correlation between bill length and bill depth in the pooled dataset. 
+
+### Models
+
+Hypothesis 2: Bill length and bill depth are negatively associated when all penguins are pooled together, but positively associated within each species.
+
+### Model 0: bill length only 
+
+```{r m0}
+m0 <- lm(bill_dep ~ bill_len, data = df_clean)
+```
+
+#### Diagnostics for Model 0 
+
+Checking outliers
+
+```{r m0-outlier}
+# visualizing influental observations using Cook's distance  
+plot(m0, which = 4)
+abline(h = 4/nrow(df_clean), lty = 2, col = "red")
+
+cooks <- cooks.distance(m0)
+sort(cooks, decreasing = TRUE)[1:5]
+
+which(cooks > 4/nrow(df_clean))
+```
+
+There are 10 potentually influential observations, which is about 3% of the sample. Since they account only for a small proportion of the dataset, they do not indicate a widespead problem, so I kept them in the analysis. However, their potentian impact should be considered. 
+
+Checking the normality assumption 
+
+```{r m0-normality}
+# drawing a Q-Q plot 
+plot(m0, which = 2)
+
+# checking the normality with Shapiro-Wilk test
+shapiro.test(residuals(m0))
+```
+
+Violation of the normality assumption.
+
+
+Checking the linearity assumption.  
+
+```{r m0-linearity}
+# drawing a Residuals vs Fitted plot 
+plot(m0, 1)
+```
+
+Violation of the linearity assumption.
+
+Checking the homoscedasticty assumption
+
+```{r m0-homoscedasticty}
+plot(m0, which = 3)
+ncvTest(m0)
+```
+
+Violation of the homoscedasticty assumption.
+
+### Model 1: bill length and species 
+
+```{r m1}
+m1 <- lm(bill_dep ~ bill_len + species, data = df_clean)
+
+summary(m1)
+```
+
+#### Diagnostics for Model 1
+
+Checking outliers
+
+```{r m1-outlier}
+# visualizing influental observations using Cook's distance  
+plot(m1, which = 4)
+abline(h = 4/nrow(df_clean), lty = 2, col = "red")
+
+cooks <- cooks.distance(m0)
+sort(cooks, decreasing = TRUE)[1:5]
+```
+
+Some of the the observations are influential. 
+
+Checking the normality assumption 
+
+```{r m1-normality}
+# drawing a Q-Q plot 
+plot(m1, which = 2)
+
+# checking the normality with Shapiro-Wilk test
+shapiro.test(residuals(m1))
+```
+
+Violation of the normality assumption 
+
+Checking the linearity assumption.  
+
+```{r m1-linearity}
+# drawing a Residuals vs Fitted plot 
+plot(m1, 1)
+```
+
+The LOESS line is close to horizontal, suggesting the satisfaction of the linearity assumption. 
+
+Checking the homoscedasticty assumption
+
+```{r m0-homoscedasticty}
+plot(m1, which = 3)
+ncvTest(m1)
+```
+
+The Residuals vs Fitted plot, and the Non-constant Variance Score tests suggests a mild heteroscedasticity. 
+
+Checking the multicollinearity assumption
+
+```{r m1-multicollinearity}
+vif(m1)
+```
+
+The GVIF values are below the common cut-off of 2. Therefore, there is no problematic multicollinearity between the predictors. 
+
+### Comparing Models
+```{r}
+coef(m0)["bill_len"]
+coef(m1)["bill_len"]
+
+confint(m0)["bill_len", ]
+confint(m1)["bill_len", ]
+```
+
+```{r}
+anova(m0, m1)
+
+AIC(m0, m1)
+
+summary(m0)$adj.r.squared
+summary(m1)$adj.r.squared
 ```
