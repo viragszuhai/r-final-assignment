@@ -14,15 +14,23 @@ library(tidyverse)
 library(car)
 ```
 
-## Introduction
+## 1. Introduction
 
-In this project I examine the body measurements of penguins from the ... 
+In this project I examine the relationship between bill length and bill depth in penguins using the Palmer Penguins dataset. The main objective is to investigate whether these two measurements are associated and whether accounting for species changes the observed relationship 
 
-Research question: 
+**Research question:** How are bill length and bill depth related in penguins, and how does accounting for species affect this relationship?
 
-Hypothesis:
+*Hypotheses:*
 
-## Data
+**Hypothesis 1:** There is a significant association between bill length and bill depth in the pooled dataset.
+
+**Hypothesis 2:** Bill length and bill depth are negatively associated when all penguins are considered together, but positively associated within each species.
+
+**Hypothesis 3:** Adding species to the regression model significantly improves model fit compared to a model including bill length alone.
+
+## 2. Data and Data Preparation
+
+### Dataset description 
 
 The data come from the TidyTuesday penguins dataset, which contains measurements of penguins from three species (Adelie, Gentoo, Chinstrap) living on three islands (Dream, Biscoe, Torgersen). The variables are the following: 
 
@@ -37,9 +45,9 @@ df <- read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/ma
 glimpse(df)
 ```
 
-## Missing values
+### Data Cleaning 
 
-You can also embed plots, for example:
+#### Missing values
 
 ```{r missing}
 df  %>%
@@ -56,12 +64,15 @@ df_clean <- df %>%
   mutate(species = factor(species), 
          sex = factor(sex),
          island = factor(island))
+
+# Number of deleted rows
+n_removed <- nrow(df) - nrow(df_clean)
 ```
+I removed `r n_removed` of the `r nrow(df)` rows (`r round(100 * n_removed / nrow(df), 1)`%). Because the share is small, dropping these rows is unlikely to change the conclusions. The analysis below uses the remaining `df_clean` penguins.
 
+## 3. Exploratory Data Analysis
 
-## Exploratory Data Analysis
-
-### Categorical variables
+### 3.1. Categorical variables
 
 ```{r eda-categorical}
 df_clean %>% 
@@ -70,17 +81,27 @@ df_clean %>%
   pivot_longer(everything(), names_to = "variable", values_to = "value") %>%
   ggplot(aes(x = value)) + 
   geom_bar() + 
-  facet_wrap(~ variable, scales = "free_x")
-  
+  facet_wrap(~ variable, scales = "free_x") +
+  labs(title = "Distribution of categorical variables", x = NULL, y = "Count")
+
+df_clean %>%
+  select(species, island, sex) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "Variable",
+    values_to = "Category"
+  ) %>%
+  count(Variable, Category, name = "Count") %>%
+  arrange(Variable, desc(Count))
 ```
 
-The sexes are well balanced. 
+The sexes are well balanced: there are 165 female and 168 male penguins. 
 
-The species are not equally represented. 
+The species are not equally represented: Adelie is the most common (n = 146), followed by Gentoo (n = 119), while Chinstrap has the smallest sample (n = 68).
 
-Most penguins were living on the Biscoe island, followed by the Dream island, while the Torgensen island had the least of habitants.
+Most penguins were living on the Biscoe island (n = 163), followed by the Dream island (n = 123), while the Torgensen island had the least of habitants (n = 47).
 
-### Numerical variables
+### 3.2. Numerical variables
 
 ```{r eda-numeric}
 df_clean %>% 
@@ -92,7 +113,13 @@ df_clean %>%
   
 ```
 
-### Summary statistics by species 
+The numerical variables show different distribution patterns. Several display multiple peaks rather then a single bell-shaped curve. 
+
+Body mass is slightly right-skewed. 
+
+The coloring by species reveals that these patterns largely reflect differences between species. Gentoo penguins have shallower bills, longer flippers and higher body mass, while Adelie penguins have the shortest bills.
+
+### 3.3. Descriptive Statistics by Species
 
 ```{r eda-summary}
 df_clean %>% 
@@ -105,11 +132,9 @@ df_clean %>%
    knitr::kable()
 ```
 
-Differences in bill length: 
+There is a clear difference between species. Adelie delie penguins have the shortest and deepest bills, while Gentoo penguins have longer but shallower bills. Chinstrap penguins have the longest bills, with bill depth similar to Adelie. These between-species differences may explain the negative association observed in the pooled dataset, which is examined in the next section.
 
-Differences in bill depth: 
-
-### Bill length vs. bill depth
+### 3.4. Relationship Between Bill Length and Bill Depth
 
 ```{r eda-key-plot}
 ggplot(df_clean, aes(x = bill_len, y = bill_dep)) + 
@@ -118,11 +143,14 @@ ggplot(df_clean, aes(x = bill_len, y = bill_dep)) +
   geom_smooth(aes(color = species), method = "lm") 
 ```
 
-## Hypothesis testing 
+The plot shows different relationships between bill length and bill depth across species. While Adelie and Chinstrap penguins show positive trends, Gentoo penguins also display a positive association, contrasting with the negative trend observed in the pooled dataset.
 
-Hypothesis 1: there is a connection between bill length and bill depth in the pooled dataset
 
-### Assumption checking
+## 4. Hypothesis testing 
+
+### 4.1. Hypothesis 1: Overall Association
+
+#### 4.1.1. Assumption checking
 
 ```{r corr-assumption}
 # visualizing the species to check the linearity assumption
@@ -136,7 +164,8 @@ ggplot(df_clean, aes(x = bill_len, y = bill_dep)) +
 df_clean %>%
   group_by(species) %>%
   summarise(p_len = shapiro.test(bill_len)$p.value,
-            p_dep = shapiro.test(bill_dep)$p.value)
+            p_dep = shapiro.test(bill_dep)$p.value) %>%
+   knitr::kable()
 
 # visualizing Gentoo's with Q-Q plot 
 df_clean %>%
@@ -154,27 +183,28 @@ df_clean %>%
   facet_wrap(~ variable, scales = "free_y")
 ```
 
-### Correlation 
+The scatterplots suggest a generally positive and approximately linear relationship between bill length and bill depth within each species, although some curvature is visible for Chinstrap penguins. The Shapiro-Wilk tests indicate that both variables are approximately normally distributed for Adelie and Chinstrap, but not for Gentoo (p < .05). The Q-Q plots also show some deviations from normality. The boxplots identify a few potential outliers, but no observations were removed from the dataset.
+
+#### 4.1.2. Correlation Analysis
 
 ```{r corr}
 cor.test(df_clean$bill_len, df_clean$bill_dep)
 ```
+The correlation analysis revealed a statistically significant negative relationship between bill length and bill depth in the pooled dataset (Pearson's r = -0.229, p < .001, 95% CI [-0.328, -0.124]).
 
-There is significant, negative correlation between bill length and bill depth in the pooled dataset. 
-
-### Models
-
-Hypothesis 2: Bill length and bill depth are negatively associated when all penguins are pooled together, but positively associated within each species.
-
-### Model 0: bill length only 
+#### 4.1.3. Linear Regression Model 0
 
 ```{r m0}
 m0 <- lm(bill_dep ~ bill_len, data = df_clean)
+
+summary(m0)
 ```
 
-#### Diagnostics for Model 0 
+In the pooled dataset, there is a statistically negative associaton between bill length and bill depth  (b = -0.082, SE = 0.019, t(331) = -4.27, p < .001) . Each additional mm of bill length is associated with an estimated 0.082 mm decrease in bill depth. However, the model only explains 5.23% of the variation in bill depth (R² = 0.052, Adjusted R² = .049; F(1, 331) = 18.26, p < .001), indicating relatively low explanatory power.
 
-Checking outliers
+#### 4.1.4. Model 0 diagnostics
+
+##### Checking outliers
 
 ```{r m0-outlier}
 # visualizing influental observations using Cook's distance  
@@ -182,45 +212,47 @@ plot(m0, which = 4)
 abline(h = 4/nrow(df_clean), lty = 2, col = "red")
 
 cooks <- cooks.distance(m0)
-sort(cooks, decreasing = TRUE)[1:5]
+sort(cooks, decreasing = TRUE)[1:5] 
 
-which(cooks > 4/nrow(df_clean))
+which(cooks > 4/nrow(df_clean)) 
 ```
 
-There are 10 potentually influential observations, which is about 3% of the sample. Since they account only for a small proportion of the dataset, they do not indicate a widespead problem, so I kept them in the analysis. However, their potentian impact should be considered. 
+Cook's distance identified 10 potentially influential observations (approximately 3% of the sample) exceeding the conventional 4/n threshold. The highest Cook's distance value was 0.038. Since these observations represent only a small proportion of the dataset, and none was removed, all observations were retained for further analysis However, their potentional impact should be considered. 
 
-Checking the normality assumption 
+##### Checking the normality assumption 
 
 ```{r m0-normality}
 # drawing a Q-Q plot 
 plot(m0, which = 2)
 
 # checking the normality with Shapiro-Wilk test
-shapiro.test(residuals(m0))
+shapiro.test(residuals(m0)) 
 ```
 
-Violation of the normality assumption.
+**Violation of the normality assumption.** The Shapiro-Wilk test indicates a significant deviation from normality (W = 0.987, p = .005). The Q-Q plot shows that the residuals follow the reference line fairly well in the centre, but deviate at the tails.
 
 
-Checking the linearity assumption.  
+##### Checking the linearity assumption.  
 
 ```{r m0-linearity}
 # drawing a Residuals vs Fitted plot 
 plot(m0, 1)
 ```
 
-Violation of the linearity assumption.
+**Violation of the linearity assumption.** The Residuals vs Fitted plot shows a noticeable curved pattern rather than a random distribution around zero, suggesting a violation of the linearity assumption.
 
-Checking the homoscedasticty assumption
+##### Checking the homoscedasticty assumption
 
 ```{r m0-homoscedasticty}
 plot(m0, which = 3)
 ncvTest(m0)
 ```
 
-Violation of the homoscedasticty assumption.
+**Violation of the homoscedasticty assumption.** The Scale-Location plot suggests non-constant residual variance, which is also confirmed by the NCV test (χ²(1) = 12.07, p < .001). Therefore, the homoscedasticity assumption is violated.
 
-### Model 1: bill length and species 
+### 4.2. Hypothesis 2: The Role of Species
+
+#### 4.2.1. Linear Regression Model 1
 
 ```{r m1}
 m1 <- lm(bill_dep ~ bill_len + species, data = df_clean)
@@ -228,22 +260,28 @@ m1 <- lm(bill_dep ~ bill_len + species, data = df_clean)
 summary(m1)
 ```
 
-#### Diagnostics for Model 1
+**The results suggest a statistically positive association between bill length and bill depth (β = 0.200, p < 0.001), controlling for species.** This means that each additional mm of bill length is associated with an estimated 0.200 mm increase in bill depth.
 
-Checking outliers
+**Species also has a statistically significant effect on bill depth.** Compared to Adelie penguins (the reference category), Chinstrap penguins have an estimated 1.933 mm lower bill depth (p < 0.001), while Gentoo penguins have an estimated 5.103 mm lower bill depth (p < 0.001), controlling for bill length.
+
+The model explains 76.73% of the variation in bill depth (R² = 0.767), indicating a relatively high explanatory power. The overall regression model is statistically significant (F(3, 329) = 361.6, p < 0.001).
+
+#### 4.2.2. Model 1 Diagnostics
+
+##### Checking outliers
 
 ```{r m1-outlier}
 # visualizing influental observations using Cook's distance  
 plot(m1, which = 4)
 abline(h = 4/nrow(df_clean), lty = 2, col = "red")
 
-cooks <- cooks.distance(m0)
+cooks <- cooks.distance(m1)
 sort(cooks, decreasing = TRUE)[1:5]
 ```
 
-Some of the the observations are influential. 
+**Some of the the observations are influential.** Cook's distance indicates several potentially influential observations, with observations 283, 10 and 183 showing the highest values. These observations were retained in the analysis.
 
-Checking the normality assumption 
+##### Checking the normality assumption 
 
 ```{r m1-normality}
 # drawing a Q-Q plot 
@@ -253,36 +291,37 @@ plot(m1, which = 2)
 shapiro.test(residuals(m1))
 ```
 
-Violation of the normality assumption 
+**Violation of the normality assumption.** The Shapiro-Wilk test indicates a significant deviation from normality (W = 0.987, p = .004). The Q-Q plot shows that the residuals deviate from the reference line, particularly in the upper tail.
 
-Checking the linearity assumption.  
+##### Checking the linearity assumption.  
 
 ```{r m1-linearity}
 # drawing a Residuals vs Fitted plot 
 plot(m1, 1)
 ```
 
-The LOESS line is close to horizontal, suggesting the satisfaction of the linearity assumption. 
+**Satisfaction of the linearity assumption.** The LOESS line is close to horizontal, suggesting the satisfaction of the linearity assumption. 
 
-Checking the homoscedasticty assumption
+##### Checking the homoscedasticty assumption
 
-```{r m0-homoscedasticty}
+```{r m1-homoscedasticty}
 plot(m1, which = 3)
 ncvTest(m1)
 ```
 
-The Residuals vs Fitted plot, and the Non-constant Variance Score tests suggests a mild heteroscedasticity. 
+**Violation of the homoscedasticty assumption.** The Residuals vs Fitted plot, and the Non-constant Variance Score tests suggests a mild heteroscedasticity. 
 
-Checking the multicollinearity assumption
+##### Checking the multicollinearity assumption
 
 ```{r m1-multicollinearity}
 vif(m1)
 ```
 
-The GVIF values are below the common cut-off of 2. Therefore, there is no problematic multicollinearity between the predictors. 
+**Satisfaction of the multicollinearity assumption.** The adjusted GVIF values are below the commonly used threshold of 2, indicating no problematic multicollinearity between the predictors.
 
-### Comparing Models
-```{r}
+#### 4.2.3. Comparing Models 
+
+```{r comparing-models}
 coef(m0)["bill_len"]
 coef(m1)["bill_len"]
 
@@ -290,7 +329,13 @@ confint(m0)["bill_len", ]
 confint(m1)["bill_len", ]
 ```
 
-```{r}
+**Including species reversed the direction of the bill length coefficient.** In Model 0, bill lenght was negatively associated with bill depth (b = −0.082, 95% CI [−0.120, −0.044]), while in Model 1, with species held constant, the associations became positive (b = 0.200, 95% CI [0.166, 0.235]). This reverseal supports Hypothesis 2: the negative pooled association reflects differences between species, not the relationship within them. 
+
+
+### 4.3. Hypothesis 3: Improvement in Model Fit
+
+
+```{r - }
 anova(m0, m1)
 
 AIC(m0, m1)
@@ -298,3 +343,18 @@ AIC(m0, m1)
 summary(m0)$adj.r.squared
 summary(m1)$adj.r.squared
 ```
+
+To test Hypothesis 3, I compared the two models with an ANOVA test, and information criteria. **Judging by the results, they suggest that adding species significantly improved the fit (F(2, 329) = 505.41, p < .001)**. The residual sum of squares dropped from 1220.16 to 299.62. Model 1 also had a considerably lower AIC (919.83 vs. 1383.45; ΔAIC ≈ 464), indicating a much better balance between fit and complexity. The adjusted R² increased from .049 in Model 0 to .765 in Model 1, so the model including species explains about 76% of the variance in bill depth, compared to about 5% without species. These results strongly support Hypothesis 3. 
+
+## 5. Conclusion 
+
+In this project, I examined the relationship between bill length and bill depth in penguins, focusing on the overall association, differences between species, and the contribution of species to the regression model. 
+
+**Hypothesis 1 was supported**: The correlation analysis revealed a significant negative association between bill length and bill depth in the pooled dataset (r = -0.229, p < .001). Model 0 confirmed this relationship, with a negative regression coefficient (b = -0.082, p < .001).
+
+**Hypothesis 2 was partially supported**: The relationship changed direction after accounting for species. While Model 0 showed a negative association, Model 1 revealed a positive association when species was included (b = 0.200, 95% CI [0.166, 0.235]). The species-specific scatterplots also showed positive trends. This suggests that differences between species explain the negative association observed in the pooled dataset. However, further analysis using species-specific slopes would be needed to confirm this pattern statistically.
+
+**Hypothesis 3 was supported**: Adding species significantly improved model fit (F(2, 329) = 505.41, p < .001). The adjusted R² increased from .049 to .765, while the AIC decreased from 1383.45 to 919.83. This indicates that species is an important predictor of bill depth.
+
+### 5.1. Limitations
+**Limitations**: Some regression assumptions were violated in both models, including normality and homoscedasticity. Model 0 also showed evidence of non-linearity. Additionally, some potentially influential observations were identified, but no data were removed. These limitations should be considered when interpreting the results. 
