@@ -16,7 +16,7 @@ library(car)
 
 ## Introduction
 
-In this project I examine the body measurements of penguins from the ... 
+In this project I examine the body measurements of penguins from the Palmer Penguins dataset. 
 
 Research question: 
 
@@ -136,7 +136,8 @@ ggplot(df_clean, aes(x = bill_len, y = bill_dep)) +
 df_clean %>%
   group_by(species) %>%
   summarise(p_len = shapiro.test(bill_len)$p.value,
-            p_dep = shapiro.test(bill_dep)$p.value)
+            p_dep = shapiro.test(bill_dep)$p.value) %>%
+   knitr::kable()
 
 # visualizing Gentoo's with Q-Q plot 
 df_clean %>%
@@ -166,11 +167,15 @@ There is significant, negative correlation between bill length and bill depth in
 
 Hypothesis 2: Bill length and bill depth are negatively associated when all penguins are pooled together, but positively associated within each species.
 
+Hypothesis 3: Adding species to the model significantly improves model fit compared to a model with bill length alone.
+
 ### Model 0: bill length only 
 
 ```{r m0}
 m0 <- lm(bill_dep ~ bill_len, data = df_clean)
 ```
+
+In the pooled dataset, there is a statistically negative associaton between bill length and bill depth  (b = -0.082, SE = 0.019, t(331) = -4.27, p < .001) . Each additional mm of bill length is associated with an estimated 0.082 mm decrease in bill depth. However, the model only explains 5.23% of the variation in bill depth (R² = 0.052, Adjusted R² = .049; F(1, 331) = 18.26, p < .001), indicating relatively low explanatory power.
 
 #### Diagnostics for Model 0 
 
@@ -182,9 +187,9 @@ plot(m0, which = 4)
 abline(h = 4/nrow(df_clean), lty = 2, col = "red")
 
 cooks <- cooks.distance(m0)
-sort(cooks, decreasing = TRUE)[1:5]
+sort(cooks, decreasing = TRUE)[1:5] 
 
-which(cooks > 4/nrow(df_clean))
+which(cooks > 4/nrow(df_clean)) 
 ```
 
 There are 10 potentually influential observations, which is about 3% of the sample. Since they account only for a small proportion of the dataset, they do not indicate a widespead problem, so I kept them in the analysis. However, their potentian impact should be considered. 
@@ -196,7 +201,7 @@ Checking the normality assumption
 plot(m0, which = 2)
 
 # checking the normality with Shapiro-Wilk test
-shapiro.test(residuals(m0))
+shapiro.test(residuals(m0)) 
 ```
 
 Violation of the normality assumption.
@@ -227,6 +232,12 @@ m1 <- lm(bill_dep ~ bill_len + species, data = df_clean)
 
 summary(m1)
 ```
+
+The results suggest a statistically positive association between bill length and bill depth (β = 0.200, p < 0.001), controlling for species. This means that each additional mm of bill length is associated with an estimated 0.200 mm increase in bill depth.
+
+Species also has a statistically significant effect on bill depth. Compared to Adelie penguins (the reference category), Chinstrap penguins have an estimated 1.933 mm lower bill depth (p < 0.001), while Gentoo penguins have an estimated 5.103 mm lower bill depth (p < 0.001), controlling for bill length.
+
+The model explains 76.73% of the variation in bill depth (R² = 0.767), indicating a relatively high explanatory power. The overall regression model is statistically significant (F(3, 329) = 361.6, p < 0.001).
 
 #### Diagnostics for Model 1
 
@@ -290,6 +301,8 @@ confint(m0)["bill_len", ]
 confint(m1)["bill_len", ]
 ```
 
+Including species reversed the direction of the bill length coefficient. In Model 0, bill lenght was negatively associated with bill depth (b = −0.082, 95% CI [−0.120, −0.044]), while in Model 1, with species held constant, the associations became positive (b = 0.200, 95% CI [0.166, 0.235]). This reverseal supports Hypothesis 2: the negative pooled association reflects differences between species, not the relationship within them. 
+
 ```{r}
 anova(m0, m1)
 
@@ -298,3 +311,16 @@ AIC(m0, m1)
 summary(m0)$adj.r.squared
 summary(m1)$adj.r.squared
 ```
+
+To test Hypothesis 3, I compared the two models with an ANOVA test, and information criteria. Judging by the results, they suggest that adding species significantly improved the fit (F(2, 329) = 505.41, p < .001). The residual sum of squares dropped from 1220.16 to 299.62. Model 1 also had a considerably lower AIC (919.83 vs. 1383.45; ΔAIC ≈ 464), indicating a much better balance between fit and complexity. The adjusted R² increased from .049 in Model 0 to .765 in Model 1, so the model including species explains about 76% of the variance in bill depth, compared to about 5% without species. These results strongly support Hypothesis 3. 
+
+## Conclusion
+In this project, I examined the relationship between bill length and bill depth in penguins, focusing on the overall association, differences between species, and the contrinution of species to the regression model. 
+
+**Hypothesis 1 was supported.**:
+
+**Hypothesis 2 was supported.**:
+
+**Hypothesis 3 was supported.**:
+
+**Limitations.**:
